@@ -4,6 +4,8 @@ export interface UserProfile {
   email: string;
   role: 'admin' | 'user';
   createdAt: string;
+  masteredFlashcardIds?: string[];
+  completedGrammarIds?: string[];
 }
 
 export interface Flashcard {
@@ -16,6 +18,7 @@ export interface Flashcard {
   example: string;
   category?: string;
   createdAt: string;
+  isMastered?: boolean;
 }
 
 export interface GrammarBlog {
@@ -25,6 +28,7 @@ export interface GrammarBlog {
   content: string;
   category?: string;
   createdAt: string;
+  isCompleted?: boolean;
 }
 
 export type InputAnalysisResult = {

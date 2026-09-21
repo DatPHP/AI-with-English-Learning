@@ -76,6 +76,7 @@ import { SpeakButton } from './components/SpeakButton';
 import { ShadowingModule } from './components/ShadowingModule';
 import { PronunciationWorkshop } from './components/PronunciationWorkshop';
 import { AIArchitectureDashboard } from './components/AIArchitectureDashboard';
+import { DashboardHeaderProgress } from './components/DashboardHeaderProgress';
 
 // Tiptap Imports
 import { useEditor, EditorContent } from '@tiptap/react';
@@ -242,6 +243,71 @@ export default function App() {
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
 
+  // Overall Progress States (Vocabulary & Grammar tracking)
+  const [masteredCardIds, setMasteredCardIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('mastered_cards');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [completedGrammarIds, setCompletedGrammarIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('completed_grammar');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const toggleMasterFlashcard = async (cardId: string) => {
+    const isCurrentlyMastered = masteredCardIds.includes(cardId);
+    const updated = isCurrentlyMastered
+      ? masteredCardIds.filter(id => id !== cardId)
+      : [...masteredCardIds, cardId];
+    
+    setMasteredCardIds(updated);
+    try {
+      localStorage.setItem('mastered_cards', JSON.stringify(updated));
+    } catch (e) {
+      console.warn(e);
+    }
+
+    if (user) {
+      try {
+        await setDoc(doc(db, 'users', user.uid), { masteredFlashcardIds: updated }, { merge: true });
+      } catch (err) {
+        console.warn('Failed to sync mastered cards to firestore', err);
+      }
+    }
+    toast.success(isCurrentlyMastered ? 'Đã hủy đánh dấu thuộc từ' : '🎉 Đã đánh dấu thuộc từ vựng!');
+  };
+
+  const toggleCompleteGrammar = async (blogId: string) => {
+    const isCurrentlyCompleted = completedGrammarIds.includes(blogId);
+    const updated = isCurrentlyCompleted
+      ? completedGrammarIds.filter(id => id !== blogId)
+      : [...completedGrammarIds, blogId];
+
+    setCompletedGrammarIds(updated);
+    try {
+      localStorage.setItem('completed_grammar', JSON.stringify(updated));
+    } catch (e) {
+      console.warn(e);
+    }
+
+    if (user) {
+      try {
+        await setDoc(doc(db, 'users', user.uid), { completedGrammarIds: updated }, { merge: true });
+      } catch (err) {
+        console.warn('Failed to sync completed grammar to firestore', err);
+      }
+    }
+    toast.success(isCurrentlyCompleted ? 'Đã hủy đánh dấu hoàn thành bài học' : '🎉 Đã hoàn thành bài học ngữ pháp!');
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
       setUser(u);
@@ -264,7 +330,14 @@ export default function App() {
           const docRef = doc(db, 'users', u.uid);
           const docSnap = await getDoc(docRef);
           if (docSnap.exists()) {
-            setProfile(docSnap.data() as UserProfile);
+            const data = docSnap.data() as UserProfile;
+            setProfile(data);
+            if (data.masteredFlashcardIds && Array.isArray(data.masteredFlashcardIds)) {
+              setMasteredCardIds(prev => Array.from(new Set([...prev, ...data.masteredFlashcardIds!])));
+            }
+            if (data.completedGrammarIds && Array.isArray(data.completedGrammarIds)) {
+              setCompletedGrammarIds(prev => Array.from(new Set([...prev, ...data.completedGrammarIds!])));
+            }
           } else {
             // Create default profile if not exists
             const newProfile: UserProfile = {
@@ -961,19 +1034,37 @@ export default function App() {
       
       {/* Header */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 shrink-0">
             <Brain className="w-8 h-8 text-indigo-600" />
             <span className="text-xl font-bold text-gray-900 hidden sm:block">EngMaster AI</span>
           </div>
+
+          {/* Overall Learning Progress Bar */}
+          <div className="flex-1 flex justify-center max-w-xl mx-1 sm:mx-2">
+            <DashboardHeaderProgress
+              totalFlashcards={flashcards.length}
+              masteredFlashcards={flashcards.filter(c => c.id && (masteredCardIds.includes(c.id) || c.isMastered)).length}
+              totalGrammar={grammarBlogs.length}
+              completedGrammar={grammarBlogs.filter(g => g.id && (completedGrammarIds.includes(g.id) || g.isCompleted)).length}
+              challengeCompletedDays={challengeProgress?.completedDays?.length || 0}
+              totalChallengeDays={30}
+              onNavigateTab={(tab) => {
+                setActiveTab(tab as any);
+                if (tab === 'grammar' && grammarBlogs.length > 0 && !selectedBlog) {
+                  setSelectedBlog(grammarBlogs[0]);
+                }
+              }}
+            />
+          </div>
           
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <div className="flex items-center gap-2 text-sm font-medium text-gray-700 bg-gray-100 px-3 py-1.5 rounded-full">
               <UserIcon className="w-4 h-4" />
-              <span>{profile?.name}</span>
+              <span className="hidden sm:inline">{profile?.name}</span>
               {profile?.role === 'admin' && <span className="text-[10px] bg-indigo-600 text-white px-1.5 rounded uppercase">Admin</span>}
             </div>
-            <button onClick={() => signOut(auth)} className="p-2 text-gray-500 hover:text-red-600 transition-colors">
+            <button onClick={() => signOut(auth)} className="p-2 text-gray-500 hover:text-red-600 transition-colors" title="Đăng xuất">
               <LogOut className="w-5 h-5" />
             </button>
           </div>
@@ -1165,9 +1256,25 @@ export default function App() {
                       
                       <div className="flex justify-between items-center mb-8">
                         <span className="text-xs font-bold text-indigo-600 uppercase tracking-widest">Flashcard {currentCardIndex + 1} / {flashcards.length}</span>
-                        <button onClick={() => deleteItem('vocabulary', flashcards[currentCardIndex].id!)} className="text-gray-400 hover:text-red-500 transition-colors">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {flashcards[currentCardIndex]?.id && (
+                            <button
+                              type="button"
+                              onClick={() => toggleMasterFlashcard(flashcards[currentCardIndex].id!)}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
+                                masteredCardIds.includes(flashcards[currentCardIndex].id!)
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs'
+                                  : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                              }`}
+                            >
+                              <CheckCircle2 className={`w-3.5 h-3.5 ${masteredCardIds.includes(flashcards[currentCardIndex].id!) ? 'text-emerald-600' : 'text-gray-400'}`} />
+                              <span>{masteredCardIds.includes(flashcards[currentCardIndex].id!) ? 'Đã thuộc từ' : 'Đánh dấu đã thuộc'}</span>
+                            </button>
+                          )}
+                          <button onClick={() => deleteItem('vocabulary', flashcards[currentCardIndex].id!)} className="text-gray-400 hover:text-red-500 transition-colors p-1.5">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
 
                       <div className="perspective-1000 h-64 w-full cursor-pointer" onClick={() => setIsFlipped(!isFlipped)}>
@@ -1218,26 +1325,50 @@ export default function App() {
 
                     {/* List View */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {flashcards.map((card) => (
-                        <div key={card.id} className="bg-white p-4 rounded-xl border border-gray-100 hover:shadow-md transition-all group">
-                          <div className="flex justify-between items-start">
-                            <div className="flex items-center gap-2">
-                              <div>
-                                <h4 className="font-bold text-gray-900">{card.word}</h4>
-                                <p className="text-xs text-gray-500 font-mono">{card.phonetic}</p>
+                      {flashcards.map((card) => {
+                        const isMastered = card.id ? masteredCardIds.includes(card.id) : false;
+                        return (
+                          <div key={card.id} className={`p-4 rounded-xl border transition-all group ${isMastered ? 'bg-emerald-50/40 border-emerald-200' : 'bg-white border-gray-100 hover:shadow-md'}`}>
+                            <div className="flex justify-between items-start">
+                              <div className="flex items-center gap-2">
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <h4 className="font-bold text-gray-900">{card.word}</h4>
+                                    {isMastered && (
+                                      <span className="text-[10px] bg-emerald-100 text-emerald-700 font-bold px-1.5 py-0.5 rounded-full border border-emerald-200">
+                                        Đã thuộc
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-gray-500 font-mono">{card.phonetic}</p>
+                                </div>
+                                <SpeakButton 
+                                  text={card.word}
+                                  className="bg-transparent text-indigo-400 p-1.5"
+                                />
                               </div>
-                              <SpeakButton 
-                                text={card.word}
-                                className="bg-transparent text-indigo-400 p-1.5"
-                              />
+                              <div className="flex items-center gap-1">
+                                {card.id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleMasterFlashcard(card.id!)}
+                                    title={isMastered ? 'Hủy đánh dấu đã thuộc' : 'Đánh dấu đã thuộc từ này'}
+                                    className={`p-1.5 rounded-lg transition-colors ${
+                                      isMastered ? 'text-emerald-600 hover:bg-emerald-100' : 'text-gray-300 hover:text-emerald-600 hover:bg-gray-100'
+                                    }`}
+                                  >
+                                    <CheckCircle2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                                <button onClick={() => deleteItem('vocabulary', card.id!)} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-all p-1.5">
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
                             </div>
-                            <button onClick={() => deleteItem('vocabulary', card.id!)} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-all">
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            <p className="mt-2 text-sm text-gray-700 line-clamp-2">{card.meaning}</p>
                           </div>
-                          <p className="mt-2 text-sm text-gray-700 line-clamp-2">{card.meaning}</p>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </>
                 ) : (
@@ -1427,7 +1558,14 @@ export default function App() {
                         onClick={() => setSelectedBlog(blog)}
                         className={`w-full text-left p-4 rounded-xl border transition-all ${selectedBlog?.id === blog.id ? 'bg-indigo-50 border-indigo-200 shadow-sm' : 'bg-white border-gray-100 hover:border-indigo-100'}`}
                       >
-                        <h3 className="font-bold text-gray-900 mb-1 line-clamp-1">{blog.title}</h3>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <h3 className="font-bold text-gray-900 line-clamp-1">{blog.title}</h3>
+                          {blog.id && completedGrammarIds.includes(blog.id) && (
+                            <span className="shrink-0 p-0.5 bg-emerald-100 text-emerald-700 rounded-full" title="Đã hoàn thành">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            </span>
+                          )}
+                        </div>
                         <div className="flex justify-between items-center">
                           <span className="text-[10px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded uppercase font-bold">{blog.category || 'Ngữ pháp'}</span>
                           <span className="text-[10px] text-gray-400">{new Date(blog.createdAt).toLocaleDateString()}</span>
@@ -1451,11 +1589,34 @@ export default function App() {
                       <div className="flex justify-between items-start mb-6">
                         <div>
                           <h1 className="text-3xl font-bold text-gray-900 mb-2">{selectedBlog.title}</h1>
-                          <span className="text-xs font-bold text-indigo-600 uppercase tracking-widest">{selectedBlog.category}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-indigo-600 uppercase tracking-widest">{selectedBlog.category}</span>
+                            {selectedBlog.id && completedGrammarIds.includes(selectedBlog.id) && (
+                              <span className="text-xs font-bold text-emerald-700 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <CheckCircle2 className="w-3 h-3" /> Đã hoàn thành
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        <button onClick={() => deleteItem('grammar', selectedBlog.id!)} className="text-gray-400 hover:text-red-500 transition-colors">
-                          <Trash2 className="w-5 h-5" />
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {selectedBlog.id && (
+                            <button
+                              type="button"
+                              onClick={() => toggleCompleteGrammar(selectedBlog.id!)}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
+                                completedGrammarIds.includes(selectedBlog.id!)
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs'
+                                  : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
+                              }`}
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span>{completedGrammarIds.includes(selectedBlog.id!) ? 'Đã hoàn thành' : 'Đánh dấu đã học'}</span>
+                            </button>
+                          )}
+                          <button onClick={() => deleteItem('grammar', selectedBlog.id!)} className="text-gray-400 hover:text-red-500 transition-colors p-1.5">
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                        </div>
                       </div>
                       <div className="prose prose-indigo max-w-none">
                         <TiptapViewer content={selectedBlog.content} />
