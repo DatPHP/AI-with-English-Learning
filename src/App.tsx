@@ -77,6 +77,7 @@ import { ShadowingModule } from './components/ShadowingModule';
 import { PronunciationWorkshop } from './components/PronunciationWorkshop';
 import { AIArchitectureDashboard } from './components/AIArchitectureDashboard';
 import { DashboardHeaderProgress } from './components/DashboardHeaderProgress';
+import { UserProfileModal } from './components/UserProfileModal';
 
 // Tiptap Imports
 import { useEditor, EditorContent } from '@tiptap/react';
@@ -242,6 +243,9 @@ export default function App() {
   // Flashcard Learning State
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+
+  // User Profile Modal State
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
   // Overall Progress States (Vocabulary & Grammar tracking)
   const [masteredCardIds, setMasteredCardIds] = useState<string[]>(() => {
@@ -1059,11 +1063,18 @@ export default function App() {
           </div>
           
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            <div className="flex items-center gap-2 text-sm font-medium text-gray-700 bg-gray-100 px-3 py-1.5 rounded-full">
-              <UserIcon className="w-4 h-4" />
-              <span className="hidden sm:inline">{profile?.name}</span>
-              {profile?.role === 'admin' && <span className="text-[10px] bg-indigo-600 text-white px-1.5 rounded uppercase">Admin</span>}
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsProfileModalOpen(true)}
+              className="flex items-center gap-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-indigo-50 hover:text-indigo-700 border border-transparent hover:border-indigo-200 px-3 py-1.5 rounded-full transition-all cursor-pointer group shadow-xs active:scale-95"
+              title="Nhấn để xem thông tin hồ sơ & đổi tên, mật khẩu"
+            >
+              <div className="w-6 h-6 rounded-full bg-indigo-600 group-hover:bg-indigo-700 text-white flex items-center justify-center text-xs font-bold shadow-xs transition-colors">
+                {profile?.name ? profile.name.charAt(0).toUpperCase() : <UserIcon className="w-3.5 h-3.5" />}
+              </div>
+              <span className="hidden sm:inline font-semibold group-hover:underline">{profile?.name}</span>
+              {profile?.role === 'admin' && <span className="text-[10px] bg-indigo-600 text-white px-1.5 rounded uppercase font-bold">Admin</span>}
+            </button>
             <button onClick={() => signOut(auth)} className="p-2 text-gray-500 hover:text-red-600 transition-colors" title="Đăng xuất">
               <LogOut className="w-5 h-5" />
             </button>
@@ -2216,6 +2227,21 @@ export default function App() {
           </AnimatePresence>
         </div>
       </main>
+
+      {/* User Profile Modal */}
+      <UserProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        profile={profile}
+        onProfileUpdated={(updatedProfile) => setProfile(updatedProfile)}
+        stats={{
+          masteredCards: flashcards.filter(c => c.id && (masteredCardIds.includes(c.id) || c.isMastered)).length,
+          totalCards: flashcards.length,
+          completedGrammar: grammarBlogs.filter(g => g.id && (completedGrammarIds.includes(g.id) || g.isCompleted)).length,
+          totalGrammar: grammarBlogs.length,
+          challengeDays: challengeProgress?.completedDays?.length || 0,
+        }}
+      />
 
       <style>{`
         .perspective-1000 { perspective: 1000px; }
