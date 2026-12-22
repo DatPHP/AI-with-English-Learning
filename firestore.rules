@@ -58,5 +58,246 @@ service cloud.firestore {
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
     }
+
+    // ------------------------------------------------------------------
+    // Isolated Japanese Learning Database (JLPT N5 - N2)
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidJlpt(lvl) {
+      return lvl in ['N5', 'N4', 'N3', 'N2'];
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptList(data, field, maxLen) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxLen);
+    }
+
+    function isValidJpVocab(d) {
+      return d.keys().hasAll(['userId', 'word', 'reading', 'meaning', 'jlptLevel', 'createdAt']) &&
+        d.keys().hasOnly([
+          'userId', 'word', 'reading', 'romaji', 'meaning', 'hanViet', 'jlptLevel',
+          'partOfSpeech', 'category', 'pitchAccent', 'tokens', 'kanjiList', 'examples',
+          'mnemonicStory', 'visualScene', 'imageUrl', 'imageKey', 'notes', 'tags',
+          'interval', 'easeFactor', 'repetitions', 'lapses', 'nextReviewAt',
+          'masteryLevel', 'createdAt', 'updatedAt'
+        ]) &&
+        d.userId == request.auth.uid &&
+        d.word is string && d.word.size() >= 1 && d.word.size() <= 100 &&
+        d.reading is string && d.reading.size() >= 1 && d.reading.size() <= 120 &&
+        d.meaning is string && d.meaning.size() >= 1 && d.meaning.size() <= 400 &&
+        isValidJlpt(d.jlptLevel) &&
+        isOptString(d, 'romaji', 160) &&
+        isOptString(d, 'hanViet', 120) &&
+        isOptString(d, 'partOfSpeech', 80) &&
+        isOptString(d, 'category', 80) &&
+        isOptString(d, 'mnemonicStory', 2000) &&
+        isOptString(d, 'imageUrl', 500) &&
+        isOptString(d, 'imageKey', 160) &&
+        isOptString(d, 'notes', 2000) &&
+        isOptString(d, 'nextReviewAt', 64) &&
+        isOptString(d, 'createdAt', 64) &&
+        isOptString(d, 'updatedAt', 64) &&
+        isOptList(d, 'tokens', 40) &&
+        isOptList(d, 'kanjiList', 16) &&
+        isOptList(d, 'examples', 8) &&
+        isOptList(d, 'tags', 16) &&
+        (!('interval' in d) || (d.interval is number && d.interval >= 0 && d.interval <= 36500)) &&
+        (!('easeFactor' in d) || (d.easeFactor is number && d.easeFactor >= 1.3 && d.easeFactor <= 5.0)) &&
+        (!('repetitions' in d) || (d.repetitions is number && d.repetitions >= 0 && d.repetitions <= 10000)) &&
+        (!('lapses' in d) || (d.lapses is number && d.lapses >= 0 && d.lapses <= 10000)) &&
+        (!('masteryLevel' in d) || (d.masteryLevel is number && d.masteryLevel >= 0 && d.masteryLevel <= 100));
+    }
+
+    function isValidJpKanji(d) {
+      return d.keys().hasAll(['userId', 'character', 'meaning', 'jlptLevel', 'createdAt']) &&
+        d.keys().hasOnly([
+          'userId', 'character', 'hanViet', 'meaning', 'onyomi', 'kunyomi',
+          'radicals', 'strokeCount', 'jlptLevel', 'mnemonic', 'compounds',
+          'masteryLevel', 'createdAt', 'updatedAt'
+        ]) &&
+        d.userId == request.auth.uid &&
+        d.character is string && d.character.size() >= 1 && d.character.size() <= 8 &&
+        d.meaning is string && d.meaning.size() >= 1 && d.meaning.size() <= 300 &&
+        isValidJlpt(d.jlptLevel) &&
+        isOptString(d, 'hanViet', 80) &&
+        isOptString(d, 'radicals', 120) &&
+        isOptString(d, 'mnemonic', 1500) &&
+        isOptString(d, 'createdAt', 64) &&
+        isOptString(d, 'updatedAt', 64) &&
+        isOptList(d, 'onyomi', 12) &&
+        isOptList(d, 'kunyomi', 12) &&
+        isOptList(d, 'compounds', 12) &&
+        (!('strokeCount' in d) || (d.strokeCount is number && d.strokeCount >= 1 && d.strokeCount <= 40)) &&
+        (!('masteryLevel' in d) || (d.masteryLevel is number && d.masteryLevel >= 0 && d.masteryLevel <= 100));
+    }
+
+    function isValidJpGrammar(d) {
+      return d.keys().hasAll(['userId', 'title', 'pattern', 'jlptLevel', 'meaning', 'createdAt']) &&
+        d.keys().hasOnly([
+          'userId', 'title', 'pattern', 'jlptLevel', 'meaning', 'formation',
+          'nuance', 'register', 'examples', 'commonMistakes', 'isCompleted',
+          'createdAt', 'updatedAt'
+        ]) &&
+        d.userId == request.auth.uid &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 160 &&
+        d.pattern is string && d.pattern.size() >= 1 && d.pattern.size() <= 120 &&
+        d.meaning is string && d.meaning.size() >= 1 && d.meaning.size() <= 400 &&
+        isValidJlpt(d.jlptLevel) &&
+        isOptString(d, 'formation', 400) &&
+        isOptString(d, 'nuance', 1500) &&
+        isOptString(d, 'register', 80) &&
+        isOptString(d, 'createdAt', 64) &&
+        isOptString(d, 'updatedAt', 64) &&
+        isOptList(d, 'examples', 8) &&
+        isOptList(d, 'commonMistakes', 10) &&
+        (!('isCompleted' in d) || d.isCompleted is bool);
+    }
+
+    function isValidJpLink(d) {
+      return d.keys().hasAll(['userId', 'sourceWordId', 'targetWordId', 'relationType', 'label', 'createdAt']) &&
+        d.keys().hasOnly([
+          'userId', 'sourceWordId', 'targetWordId', 'sourceWord', 'targetWord',
+          'relationType', 'label', 'strength', 'createdAt'
+        ]) &&
+        d.userId == request.auth.uid &&
+        d.sourceWordId is string && d.sourceWordId.size() >= 1 && d.sourceWordId.size() <= 128 &&
+        d.targetWordId is string && d.targetWordId.size() >= 1 && d.targetWordId.size() <= 128 &&
+        d.relationType in ['shared_kanji', 'shared_hanviet', 'synonym', 'antonym', 'topic_cluster', 'transitivity_pair', 'collocation'] &&
+        d.label is string && d.label.size() >= 1 && d.label.size() <= 160 &&
+        isOptString(d, 'sourceWord', 100) &&
+        isOptString(d, 'targetWord', 100) &&
+        isOptString(d, 'createdAt', 64) &&
+        (!('strength' in d) || (d.strength is number && d.strength >= 0 && d.strength <= 1));
+    }
+
+    function isValidJpReview(d) {
+      return d.keys().hasAll(['userId', 'userSentence', 'correctedSentence', 'score', 'jlptLevel', 'createdAt']) &&
+        d.keys().hasOnly([
+          'userId', 'grammarPattern', 'userSentence', 'correctedSentence', 'correctedTokens',
+          'register', 'score', 'particleIssues', 'conjugationIssues', 'explanationVi',
+          'naturalAlternative', 'jlptLevel', 'createdAt'
+        ]) &&
+        d.userId == request.auth.uid &&
+        d.userSentence is string && d.userSentence.size() >= 1 && d.userSentence.size() <= 600 &&
+        d.correctedSentence is string && d.correctedSentence.size() >= 1 && d.correctedSentence.size() <= 600 &&
+        d.score is number && d.score >= 0 && d.score <= 100 &&
+        isValidJlpt(d.jlptLevel) &&
+        (!('register' in d) || d.register in ['casual', 'polite', 'keigo', 'written']) &&
+        isOptString(d, 'grammarPattern', 120) &&
+        isOptString(d, 'explanationVi', 2000) &&
+        isOptString(d, 'naturalAlternative', 600) &&
+        isOptString(d, 'createdAt', 64) &&
+        isOptList(d, 'correctedTokens', 60) &&
+        isOptList(d, 'particleIssues', 16) &&
+        isOptList(d, 'conjugationIssues', 16);
+    }
+
+    function isValidJpAgentMemory(d, userId) {
+      return d.keys().hasAll(['userId', 'updatedAt']) &&
+        d.keys().hasOnly([
+          'userId', 'streakDays', 'lastStudyDate', 'dailyReviewCount',
+          'totalReviews', 'masteredCount', 'weakGrammarTags', 'insights', 'updatedAt'
+        ]) &&
+        d.userId == userId &&
+        d.userId == request.auth.uid &&
+        isOptString(d, 'lastStudyDate', 40) &&
+        isOptString(d, 'updatedAt', 64) &&
+        isOptList(d, 'weakGrammarTags', 30) &&
+        isOptList(d, 'insights', 20) &&
+        (!('streakDays' in d) || (d.streakDays is number && d.streakDays >= 0 && d.streakDays <= 10000)) &&
+        (!('dailyReviewCount' in d) || (d.dailyReviewCount is number && d.dailyReviewCount >= 0 && d.dailyReviewCount <= 10000)) &&
+        (!('totalReviews' in d) || (d.totalReviews is number && d.totalReviews >= 0 && d.totalReviews <= 1000000)) &&
+        (!('masteredCount' in d) || (d.masteredCount is number && d.masteredCount >= 0 && d.masteredCount <= 100000));
+    }
+
+    match /jp_vocabularies/{vocabId} {
+      allow get: if isValidId(vocabId) && isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(vocabId) && isAuthenticated() && isValidJpVocab(request.resource.data);
+      allow update: if isValidId(vocabId) && isDocOwner() &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidJpVocab(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'word', 'reading', 'romaji', 'meaning', 'hanViet', 'jlptLevel',
+          'partOfSpeech', 'category', 'pitchAccent', 'tokens', 'kanjiList', 'examples',
+          'mnemonicStory', 'visualScene', 'imageUrl', 'imageKey', 'notes', 'tags',
+          'interval', 'easeFactor', 'repetitions', 'lapses', 'nextReviewAt',
+          'masteryLevel', 'updatedAt'
+        ]);
+      allow delete: if isValidId(vocabId) && (isDocOwner() || isAdmin());
+    }
+
+    match /jp_kanji/{kanjiId} {
+      allow get: if isValidId(kanjiId) && isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(kanjiId) && isAuthenticated() && isValidJpKanji(request.resource.data);
+      allow update: if isValidId(kanjiId) && isDocOwner() &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidJpKanji(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'hanViet', 'meaning', 'onyomi', 'kunyomi', 'radicals', 'strokeCount',
+          'jlptLevel', 'mnemonic', 'compounds', 'masteryLevel', 'updatedAt'
+        ]);
+      allow delete: if isValidId(kanjiId) && (isDocOwner() || isAdmin());
+    }
+
+    match /jp_grammar/{grammarId} {
+      allow get: if isValidId(grammarId) && isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(grammarId) && isAuthenticated() && isValidJpGrammar(request.resource.data);
+      allow update: if isValidId(grammarId) && isDocOwner() &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidJpGrammar(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'pattern', 'jlptLevel', 'meaning', 'formation', 'nuance',
+          'register', 'examples', 'commonMistakes', 'isCompleted', 'updatedAt'
+        ]);
+      allow delete: if isValidId(grammarId) && (isDocOwner() || isAdmin());
+    }
+
+    match /jp_word_links/{linkId} {
+      allow get: if isValidId(linkId) && isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(linkId) && isAuthenticated() && isValidJpLink(request.resource.data);
+      allow update: if isValidId(linkId) && isDocOwner() &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        isValidJpLink(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'relationType', 'label', 'strength', 'sourceWord', 'targetWord'
+        ]);
+      allow delete: if isValidId(linkId) && (isDocOwner() || isAdmin());
+    }
+
+    match /jp_grammar_reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(reviewId) && isAuthenticated() && isValidJpReview(request.resource.data);
+      allow update: if false;
+      allow delete: if isValidId(reviewId) && (isDocOwner() || isAdmin());
+    }
+
+    match /jp_agent_memory/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidJpAgentMemory(request.resource.data, userId);
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        request.resource.data.userId == resource.data.userId &&
+        isValidJpAgentMemory(request.resource.data, userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'streakDays', 'lastStudyDate', 'dailyReviewCount', 'totalReviews',
+          'masteredCount', 'weakGrammarTags', 'insights', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
   }
 }

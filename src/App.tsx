@@ -62,7 +62,8 @@ import {
   Headphones,
   Video,
   Play,
-  Award as AwardIcon
+  Award as AwardIcon,
+  Languages
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Toaster, toast } from 'sonner';
@@ -79,6 +80,7 @@ import { AIArchitectureDashboard } from './components/AIArchitectureDashboard';
 import { DashboardHeaderProgress } from './components/DashboardHeaderProgress';
 import { UserProfileModal } from './components/UserProfileModal';
 import { SpeakingChallengeModule } from './components/SpeakingChallengeModule';
+import { JapaneseStudio } from './components/japanese/JapaneseStudio';
 
 // Tiptap Imports
 import { useEditor, EditorContent } from '@tiptap/react';
@@ -207,7 +209,7 @@ export default function App() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [grammarBlogs, setGrammarBlogs] = useState<GrammarBlog[]>([]);
-  const [activeTab, setActiveTab] = useState<'input' | 'vocabulary' | 'grammar' | 'chat' | 'challenge' | 'shadowing' | 'workshop' | 'architecture'>('input');
+  const [activeTab, setActiveTab] = useState<'input' | 'vocabulary' | 'grammar' | 'chat' | 'challenge' | 'shadowing' | 'workshop' | 'architecture' | 'japanese'>('input');
   const [selectedBlog, setSelectedBlog] = useState<GrammarBlog | null>(null);
 
   // Workshop State
@@ -432,26 +434,27 @@ export default function App() {
           const res = await fetch('/api/auth/send-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email })
+            body: JSON.stringify({ email: email.trim() })
           });
           const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Lỗi gửi yêu cầu');
+          if (!res.ok) throw new Error(data.error || 'Lỗi gửi yêu cầu mã OTP');
           
-          if (data.dev) {
-            toast.info(`[Dev Mode] Mã OTP của bạn là: ${data.otp}`);
+          if (data.dev && data.otp) {
+            toast.info(`[Dev Mode] Mã OTP của bạn là: ${data.otp}`, { duration: 15000 });
+          } else {
+            toast.success(data.message || 'Đã gửi mã xác thực tới email của bạn!');
           }
-          toast.success('Đã gửi mã xác thực tới email của bạn!');
           setForgotStep('verify');
         } else if (forgotStep === 'verify') {
           const res = await fetch('/api/auth/verify-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, otp })
+            body: JSON.stringify({ email: email.trim(), otp: otp.trim() })
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Mã xác thực không chính xác');
           
-          toast.success('Xác thực thành công!');
+          toast.success(data.message || 'Xác thực thành công!');
           setForgotStep('reset');
         } else if (forgotStep === 'reset') {
           if (password !== confirmPassword) throw new Error('Mật khẩu không khớp');
@@ -460,12 +463,19 @@ export default function App() {
           const res = await fetch('/api/auth/reset-password', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, otp, newPassword: password })
+            body: JSON.stringify({ email: email.trim(), otp: otp.trim(), newPassword: password })
           });
           const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Lỗi đặt lại mật khẩu');
+          if (!res.ok) {
+            // If server-side admin key is missing, explain and offer direct reset
+            if (res.status === 501 || data.hint) {
+              toast.error(data.error || 'Máy chủ chưa cấu hình Admin SDK');
+              throw new Error(data.hint || data.error);
+            }
+            throw new Error(data.error || 'Lỗi đặt lại mật khẩu');
+          }
 
-          toast.success('Đổi mật khẩu thành công! Hãy đăng nhập lại.');
+          toast.success(data.message || 'Đổi mật khẩu thành công! Hãy đăng nhập lại.');
           setAuthMode('login');
           setForgotStep('request');
           setOtp('');
@@ -475,6 +485,22 @@ export default function App() {
       }
     } catch (e: any) {
       toast.error(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDirectFirebaseReset = async () => {
+    if (!email || !email.includes('@')) {
+      toast.error('Vui lòng nhập địa chỉ email hợp lệ trước.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      toast.success('Đã gửi liên kết khôi phục mật khẩu qua Firebase! Vui lòng kiểm tra hộp thư đến (hoặc Spam).');
+    } catch (err: any) {
+      toast.error(err.message || 'Không thể gửi email qua Firebase.');
     } finally {
       setLoading(false);
     }
@@ -1011,10 +1037,62 @@ export default function App() {
             <Button className="w-full h-12" loading={loading}>
               {authMode === 'login' ? 'Đăng nhập' : 
                authMode === 'register' ? 'Đăng ký' : 
-               forgotStep === 'request' ? 'Gửi mã xác thực' : 
-               forgotStep === 'verify' ? 'Tiếp tục' : 'Đặt lại mật khẩu'}
+               forgotStep === 'request' ? 'Gửi mã xác thực (OTP)' : 
+               forgotStep === 'verify' ? 'Tiếp tục xác thực' : 'Đặt lại mật khẩu'}
             </Button>
           </form>
+
+          {authMode === 'forgot' && forgotStep === 'request' && (
+            <div className="mt-4 pt-4 border-t border-gray-100 text-center">
+              <button
+                type="button"
+                onClick={handleDirectFirebaseReset}
+                disabled={loading}
+                className="text-xs text-indigo-600 hover:text-indigo-800 font-medium inline-flex items-center gap-1.5 hover:underline disabled:opacity-50"
+              >
+                <span>📧 Hoặc nhận liên kết đặt lại mật khẩu trực tiếp qua Firebase</span>
+              </button>
+            </div>
+          )}
+
+          {authMode === 'forgot' && forgotStep === 'verify' && (
+            <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    setLoading(true);
+                    const res = await fetch('/api/auth/send-otp', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ email: email.trim() })
+                    });
+                    const data = await res.json();
+                    if (data.dev && data.otp) {
+                      toast.info(`[Dev Mode] Mã OTP mới: ${data.otp}`, { duration: 15000 });
+                    } else {
+                      toast.success(data.message || 'Đã gửi lại mã OTP!');
+                    }
+                  } catch (e: any) {
+                    toast.error(e.message || 'Lỗi gửi lại mã');
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                disabled={loading}
+                className="text-indigo-600 hover:underline font-medium"
+              >
+                Gửi lại mã OTP
+              </button>
+              <button
+                type="button"
+                onClick={() => setForgotStep('request')}
+                className="text-gray-500 hover:underline"
+              >
+                Nhập email khác
+              </button>
+            </div>
+          )}
 
           <div className="mt-6 flex flex-col gap-2 text-center">
             {authMode === 'login' ? (
@@ -1143,6 +1221,13 @@ export default function App() {
           >
             <Cpu className="w-5 h-5" />
             Kiến trúc & QA AI
+          </button>
+          <button 
+            onClick={() => setActiveTab('japanese')}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all whitespace-nowrap ${activeTab === 'japanese' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'bg-white text-gray-600 hover:bg-gray-100'}`}
+          >
+            <Languages className="w-5 h-5" />
+            Tiếng Nhật (N5–N2)
           </button>
         </nav>
 
@@ -1691,6 +1776,17 @@ export default function App() {
                 exit={{ opacity: 0, x: -20 }}
               >
                 <AIArchitectureDashboard />
+              </motion.div>
+            )}
+
+            {activeTab === 'japanese' && user && (
+              <motion.div
+                key="japanese"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+              >
+                <JapaneseStudio user={user} />
               </motion.div>
             )}
           </AnimatePresence>

@@ -66,6 +66,142 @@
         "lastSessionId": { "type": "string" }
       },
       "required": ["userId", "completedSessionIds"]
+    },
+    "jp_vocabularies": {
+      "title": "Japanese Vocabulary",
+      "description": "Isolated Japanese JLPT N5-N2 vocabulary cards with furigana, pitch accent, SM-2 SRS state, and visual scene metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "word": { "type": "string" },
+        "reading": { "type": "string" },
+        "romaji": { "type": "string" },
+        "meaning": { "type": "string" },
+        "hanViet": { "type": "string" },
+        "jlptLevel": { "type": "string", "enum": ["N5", "N4", "N3", "N2"] },
+        "partOfSpeech": { "type": "string" },
+        "category": { "type": "string" },
+        "pitchAccent": { "type": "object" },
+        "tokens": { "type": "array", "items": { "type": "object" } },
+        "kanjiList": { "type": "array", "items": { "type": "string" } },
+        "examples": { "type": "array", "items": { "type": "object" } },
+        "mnemonicStory": { "type": "string" },
+        "visualScene": { "type": "object" },
+        "imageUrl": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "notes": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "interval": { "type": "number" },
+        "easeFactor": { "type": "number" },
+        "repetitions": { "type": "number" },
+        "lapses": { "type": "number" },
+        "nextReviewAt": { "type": "string" },
+        "masteryLevel": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "word", "reading", "meaning", "jlptLevel", "createdAt"]
+    },
+    "jp_kanji": {
+      "title": "Japanese Kanji",
+      "description": "Isolated Japanese Kanji study deck with On'yomi, Kun'yomi, Han-Viet, radicals, strokes, and compounds.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "character": { "type": "string" },
+        "hanViet": { "type": "string" },
+        "meaning": { "type": "string" },
+        "onyomi": { "type": "array", "items": { "type": "string" } },
+        "kunyomi": { "type": "array", "items": { "type": "string" } },
+        "radicals": { "type": "string" },
+        "strokeCount": { "type": "number" },
+        "jlptLevel": { "type": "string", "enum": ["N5", "N4", "N3", "N2"] },
+        "mnemonic": { "type": "string" },
+        "compounds": { "type": "array", "items": { "type": "object" } },
+        "masteryLevel": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "character", "meaning", "jlptLevel", "createdAt"]
+    },
+    "jp_grammar": {
+      "title": "Japanese Grammar",
+      "description": "Isolated JLPT N5-N2 grammar lessons with formations, nuance notes, and Vietnamese learner pitfall warnings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "pattern": { "type": "string" },
+        "jlptLevel": { "type": "string", "enum": ["N5", "N4", "N3", "N2"] },
+        "meaning": { "type": "string" },
+        "formation": { "type": "string" },
+        "nuance": { "type": "string" },
+        "register": { "type": "string" },
+        "examples": { "type": "array", "items": { "type": "object" } },
+        "commonMistakes": { "type": "array", "items": { "type": "string" } },
+        "isCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "pattern", "jlptLevel", "meaning", "createdAt"]
+    },
+    "jp_word_links": {
+      "title": "Japanese Vocabulary Links",
+      "description": "Semantic, Kanji, Han-Viet, transitivity, and topic cluster graph edges connecting Japanese vocabulary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sourceWordId": { "type": "string" },
+        "targetWordId": { "type": "string" },
+        "sourceWord": { "type": "string" },
+        "targetWord": { "type": "string" },
+        "relationType": {
+          "type": "string",
+          "enum": ["shared_kanji", "shared_hanviet", "synonym", "antonym", "topic_cluster", "transitivity_pair", "collocation"]
+        },
+        "label": { "type": "string" },
+        "strength": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sourceWordId", "targetWordId", "relationType", "label", "createdAt"]
+    },
+    "jp_grammar_reviews": {
+      "title": "Japanese Grammar Reviews",
+      "description": "History of Grammar Review Agent evaluations for user Japanese sentences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "grammarPattern": { "type": "string" },
+        "userSentence": { "type": "string" },
+        "correctedSentence": { "type": "string" },
+        "correctedTokens": { "type": "array", "items": { "type": "object" } },
+        "register": { "type": "string", "enum": ["casual", "polite", "keigo", "written"] },
+        "score": { "type": "number" },
+        "particleIssues": { "type": "array", "items": { "type": "object" } },
+        "conjugationIssues": { "type": "array", "items": { "type": "object" } },
+        "explanationVi": { "type": "string" },
+        "naturalAlternative": { "type": "string" },
+        "jlptLevel": { "type": "string", "enum": ["N5", "N4", "N3", "N2"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userSentence", "correctedSentence", "score", "jlptLevel", "createdAt"]
+    },
+    "jp_agent_memory": {
+      "title": "Japanese Agent Memory",
+      "description": "Per-user memory record tracking Japanese study streak, daily reviews, weak grammar areas, and agent insights.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "streakDays": { "type": "number" },
+        "lastStudyDate": { "type": "string" },
+        "dailyReviewCount": { "type": "number" },
+        "totalReviews": { "type": "number" },
+        "masteredCount": { "type": "number" },
+        "weakGrammarTags": { "type": "array", "items": { "type": "string" } },
+        "insights": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "updatedAt"]
     }
   },
   "firestore": {
@@ -88,6 +224,30 @@
     "/workshopProgress/{userId}": {
       "schema": "workshopProgress",
       "description": "Pronunciation workshop progress."
+    },
+    "/jp_vocabularies/{vocabId}": {
+      "schema": "jp_vocabularies",
+      "description": "Isolated Japanese vocabulary items (N5-N2)."
+    },
+    "/jp_kanji/{kanjiId}": {
+      "schema": "jp_kanji",
+      "description": "Isolated Japanese Kanji flashcards."
+    },
+    "/jp_grammar/{grammarId}": {
+      "schema": "jp_grammar",
+      "description": "Isolated Japanese grammar lessons."
+    },
+    "/jp_word_links/{linkId}": {
+      "schema": "jp_word_links",
+      "description": "Semantic and Kanji graph edges between Japanese words."
+    },
+    "/jp_grammar_reviews/{reviewId}": {
+      "schema": "jp_grammar_reviews",
+      "description": "Grammar Review Agent feedback history."
+    },
+    "/jp_agent_memory/{userId}": {
+      "schema": "jp_agent_memory",
+      "description": "Japanese self-learning agent memory per user."
     }
   }
 }
